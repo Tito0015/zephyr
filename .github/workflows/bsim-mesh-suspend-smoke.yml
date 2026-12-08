@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - ci-smoke/bsim-suspend
+  workflow_dispatch:
 
 permissions:
   contents: read
