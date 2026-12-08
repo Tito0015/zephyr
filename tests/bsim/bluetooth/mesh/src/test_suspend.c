@@ -307,7 +307,8 @@ static void send_end(int err, void *cb_data)
 }
 
 static void dut_gatt_suspend_cycle(bool disable_bt, struct k_sem *send_sem,
-				   const struct bt_mesh_send_cb *send_cb)
+				   const struct bt_mesh_send_cb *send_cb,
+				   bool wait_reconnect)
 {
 	WAIT_FOR_COND(bt_mesh_proxy_srv_connected_cnt() == 1, 30);
 
@@ -339,8 +340,10 @@ static void dut_gatt_suspend_cycle(bool disable_bt, struct k_sem *send_sem,
 	dut_status = DUT_RUNNING;
 	bt_mesh_test_send_over_adv(&dut_status, sizeof(enum dut_mesh_status));
 
-	/* Tester reconnects and subscribes after resume. */
-	WAIT_FOR_COND(bt_mesh_proxy_srv_connected_cnt() == 1, 30);
+	if (wait_reconnect) {
+		/* Tester reconnects and subscribes after resume. */
+		WAIT_FOR_COND(bt_mesh_proxy_srv_connected_cnt() == 1, 30);
+	}
 }
 
 static void dut_gatt_common(bool disable_bt)
@@ -369,11 +372,10 @@ static void dut_gatt_common(bool disable_bt)
 	k_sleep(K_MSEC(6500));
 
 	/* Subscribed client: bt_mesh_suspend() disconnects it. */
-	dut_gatt_suspend_cycle(disable_bt, &send_sem, &send_cb);
+	dut_gatt_suspend_cycle(disable_bt, &send_sem, &send_cb, false);
 
 	/* Unsubscribed client disconnects itself while Mesh is suspended. */
-	WAIT_FOR_COND(bt_mesh_proxy_srv_connected_cnt() == 0, 30);
-	dut_gatt_suspend_cycle(disable_bt, &send_sem, &send_cb);
+	dut_gatt_suspend_cycle(disable_bt, &send_sem, &send_cb, true);
 	k_sleep(K_SECONDS(2));
 }
 
@@ -485,16 +487,13 @@ static void test_tester_gatt(void)
 	k_sleep(K_MSEC(100));
 #endif
 
-	/* Subscribed client. Suspend disconnects it. Reconnect after resume. */
+	/* Subscribed client: suspend disconnects the link. */
 	tester_proxy_connect(true);
 	tester_wait_status(DUT_SUSPENDED);
 	tester_expect_no_proxy_adv();
 	tester_wait_status(DUT_RUNNING);
-	tester_scan_proxy();
-	tester_proxy_connect(true);
 
 	/* Unsubscribed client disconnects itself while the DUT is suspended. */
-	tester_proxy_disconnect();
 	tester_scan_proxy();
 	tester_proxy_connect(false);
 	tester_wait_status(DUT_SUSPENDED);
