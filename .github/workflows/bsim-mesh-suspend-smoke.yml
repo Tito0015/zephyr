@@ -5,6 +5,12 @@ on:
   push:
     branches:
       - ci-smoke/bsim-suspend
+  pull_request:
+    branches:
+      - main
+    paths:
+      - tests/bsim/bluetooth/mesh/src/test_suspend.c
+      - .github/workflows/bsim-mesh-suspend-smoke.yml
   workflow_dispatch:
 
 permissions:
